@@ -290,7 +290,7 @@ impl<'x> PBDeserialize<'x> for UInt {
 	fn deserialize_owned<R: Read>(r: &mut R) -> io::Result<Self> {
 		let mut first_byte = [0; 1];
 		r.read_exact(&mut first_byte)?;
-		
+
 		let mut buf = [0; 8];
 		let first_byte = first_byte[0];
 		buf[0] = first_byte;
@@ -315,13 +315,20 @@ impl<'x> PBDeserialize<'x> for UInt {
 				// 1110xxxx
 				buf[0] &= 0b0000_1111;
 				r.read_exact(&mut buf[1..5])?;
-				Self(u64::from_le_bytes([buf[4], buf[3], buf[2], buf[1], buf[0], 0, 0, 0]) + 2113664)
-
+				Self(
+					u64::from_le_bytes(
+						[buf[4], buf[3], buf[2], buf[1], buf[0], 0, 0, 0]
+					) + 2113664
+				)
 			} else {
 				// 1111xxxx
 				buf[0] &= 0b0000_1111;
 				r.read_exact(&mut buf[1..8])?;
-				Self(u64::from_le_bytes([buf[7], buf[6], buf[5], buf[4], buf[3], buf[2], buf[1], buf[0]]) + 68721590400)
+				Self(
+					u64::from_le_bytes(
+						[buf[7], buf[6], buf[5], buf[4], buf[3], buf[2], buf[1], buf[0]]
+					) + 68721590400
+				)
 			}
 		)
 	}
@@ -784,7 +791,7 @@ mod libtest {
 			assert_eq!(*r, &[]);
 		}
 	}
-	
+
 	#[tokio::test]
 	async fn async_uint_correct() {
 		for n in TEST_UINTS {
