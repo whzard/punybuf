@@ -65,7 +65,9 @@ Options:
 - `/pbd` - CLI tool
 - `/docs` - Documentation
 - `/tree-sitter-pbd` - Tree sitter support
-- `/rust_punybuf_common` - Rust crate for `common`
+- `/lib` - Companion libraries
+    - `/rust`
+        - `/punybuf_common` - The rust library for the `common` crate
 - `/editors` - Supported editor extensions (VSCode support is outdated)
 
 ## TODO
