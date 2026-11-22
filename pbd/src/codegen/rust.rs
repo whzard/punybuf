@@ -1699,6 +1699,16 @@ impl<'def> RustCodegen<'def> {
 				appendf!(self, "}}\n\n"); // impl AsyncPBCommandSerialize
 			}
 
+			if cmd.ret.reference == "Void" {
+				appendf!(self, "impl{} VoidCommand for {} {{}}\n\n",
+					self.gen_lifetime_generics_if(cmd_needs_lifetime),
+					self.gen_command_name(cmd));
+			} else {
+				appendf!(self, "impl{} ResponseCommand for {} {{}}\n\n",
+					self.gen_lifetime_generics_if(cmd_needs_lifetime),
+					self.gen_command_name(cmd));
+			}
+
 			self.gen_derive();
 			appendf!(self, "pub enum {} {{\n", self.gen_command_err(cmd));
 			// Since we have this, all error enums need a lifetime
@@ -1976,7 +1986,7 @@ impl<'def> RustCodegen<'def> {
 			appendf!(self, "#[allow(unused)]\n");
 			appendf!(self, "use punybuf_common::supported_versions::PRE_MAJOR_13;\n");
 			appendf!(self, "#[allow(unused)]\n");
-			appendf!(self, "use punybuf_common::supported_versions::MINOR_1;\n");
+			appendf!(self, "use punybuf_common::supported_versions::MINOR_2;\n");
 		}
 
 		appendf!(self, "\n");

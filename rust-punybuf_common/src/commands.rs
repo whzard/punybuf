@@ -205,3 +205,9 @@ impl<'any, P: PBProtocol> MatchID<P> for P::Commands<'any> {
 		self.id() == id
 	}
 }
+
+/// A marker trait implemented only for commands that return `Void`.
+pub trait VoidCommand {}
+
+/// A marker trait implemented only for commands that do not return `Void`.
+pub trait ResponseCommand {}

@@ -39,7 +39,7 @@ pub mod prelude {
 		commands::{
 			PBCommand, PBCommandDeserialize, PBCommandSerialize,
 			PBProtocol, ProtocolCommands, ProtocolErrors, ProtocolReturns,
-			MatchID
+			MatchID, VoidCommand, ResponseCommand
 		}
 	};
 }
@@ -54,6 +54,8 @@ pub mod supported_versions {
 	pub const MINOR_0: usize = 0;
 	/// A supported minor version of this crate
 	pub const MINOR_1: usize = 1;
+	/// A supported minor version of this crate
+	pub const MINOR_2: usize = 2;
 }
 
 macro_rules! buffer_too_small {

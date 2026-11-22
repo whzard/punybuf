@@ -189,7 +189,7 @@ KeyPair<K, V> = {
 	value: V
 }
 
-Map<K, V> = KeyPair<K, V>
+Map<K, V> = Array<KeyPair<K, V>>
 
 AverageMapUser = {
 	map: Map<String, String>
@@ -225,7 +225,7 @@ pokeUserByID: U64 -> Void
 ```
 Those commands won't return a response, but they should usually still be reliably recieved, that depends on the networking stack.
 
-That's it. Over time though, your application will probably need to extend its protocol to support new features. Unless you can guarentee that both ends of a Punybuf RPC channel will stay up-to-date, you might need to support outdated clients. There are two ways to do this.
+That's it. Over time though, your application will probably need to extend its protocol to support new features. Unless you can guarantee that both ends of a Punybuf RPC channel will stay up-to-date, you might need to support outdated clients. There are two ways to do this.
 
 ## Extensions
 Extensions allow adding more fields to already existing structs and adding variants to already existing enums.
@@ -457,5 +457,9 @@ coolCommand_LAYER2: {
 ```
 
 This, although saves some headache, is still really annoying, since in your actual code, you'll need to handle all three versions of the same command. There's simply no way around it if you want to break binary compatibility. So, this is why you may consider using [extensions](#extensions) for evolving your protocol.
+
+Note that adding new commands is backwards-incompatible unless you put them on a different layer or lock them behind a capability.
+
+### Capabilities
 
 **TODO:1.0: capabilities**
