@@ -261,7 +261,7 @@ impl<'d> PunybufValidator<'d> {
 						return Err(pb_err!(
 							refr.reference_span,
 							format!(
-								"inline declaration of `{}` conflicts with a generic parameter",
+								"private declaration of `{}` conflicts with a generic parameter",
 								refr.reference
 							),
 							after_error: vec![
@@ -302,7 +302,7 @@ impl<'d> PunybufValidator<'d> {
 										),
 										diagnostic!(Info,
 											name_span.clone(),
-											format!("...`{}` is declared inline...", refr.reference)
+											format!("...`{}` is declared privately...", refr.reference)
 										),
 										diagnostic!(Info,
 											owner.get_name().1.clone(),
@@ -329,7 +329,7 @@ impl<'d> PunybufValidator<'d> {
 											explanation.push(diagnostic!(Info,
 												owner.get_name().1.clone(),
 												format!(
-													"...`{}` is declared inline...",
+													"...`{}` is also declared privately...",
 													owner.get_name().0
 												)
 											));
@@ -344,10 +344,19 @@ impl<'d> PunybufValidator<'d> {
 										}
 									}
 
+									explanation.push(diagnostic!(Tip,
+										name_span.clone(),
+										format!(
+											"tip: put `=` after `{}` \
+											to let it be used in other places",
+											refr.reference
+										)
+									));
+
 									return Err(pb_err!(
 										refr.reference_span,
 										format!(
-											"type `{}` is inline and cannot be referenced outside `{valid_owner}`",
+											"type `{}` is private and cannot be referenced outside `{valid_owner}`",
 											refr.reference
 										),
 										ErrorInfo::instead(explanation)
@@ -1074,7 +1083,7 @@ impl<'d> PunybufValidator<'d> {
 		Ok(())
 	}
 	/// Validates the Punybuf definition further, catching things like
-	/// re-declarations, references to inline declarations, and stuff like that
+	/// re-declarations, references to private inline declarations, and stuff like that
 	/// 
 	/// Known issue: does not catch self-referential types.
 	pub fn validate(&mut self) -> Result<(), PunybufError> {

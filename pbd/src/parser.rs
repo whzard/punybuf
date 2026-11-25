@@ -23,6 +23,8 @@ pub(crate) enum ValueReference {
 		attributes: HashMap<String, Option<String>>,
 		decl: FlexibleDeclarationValue,
 		decl_span: Span,
+		/// Whether this is tied to its owner
+		private: bool
 	}
 }
 impl ValueReference {
@@ -86,17 +88,14 @@ pub(crate) struct ValueEnumVariant {
 #[allow(unused)]
 pub(crate) enum FlexibleDeclarationValue {
 	StructDeclaration {
-		inline: bool,
 		layer: u32,
 		fields: Vec<Field>,
 	},
 	EnumDeclaration {
-		inline: bool,
 		layer: u32,
 		variants: Vec<EnumVariant>
 	},
 	ValueEnumDeclaration {
-		inline: bool,
 		layer: u32,
 		variants: Vec<ValueEnumVariant>
 	},
@@ -324,13 +323,14 @@ impl<'parser> Parser<'parser> {
 										self.peekable.next();
 										CommandArgument::None
 									} else {
+										// TODO: holy nesting
 										let decl = cx.parse_decl(
 											&mut self.peekable, &equals_or_colon.span,
 											false, false, layer
 										)?;
 										match decl {
 											(FlexibleDeclarationValue::StructDeclaration {
-												inline: _, fields, ..
+												fields, ..
 											}, _span) => {
 												CommandArgument::Struct { fields }
 											},
@@ -501,9 +501,11 @@ impl<'parser> Parser<'parser> {
 
 		Ok(decls)
 	}
+	#[allow(unused)]
 	pub(crate) fn warnings(&self) -> &Vec<PunybufError> {
 		&self.context.warnings
 	}
+	#[allow(unused)]
 	pub(crate) fn take_warnings(&mut self) -> Vec<PunybufError> {
 		mem::take(&mut self.context.warnings)
 	}
@@ -536,7 +538,7 @@ impl ParserContext {
 	/// Consumes the next token, which is expected to be (), {} or []
 	fn parse_decl(&mut self, 
 		peekable: &mut Peekable<Iter<Token>>, before_decl: &Span,
-		is_inline: bool, start_at_one: bool, layer: u32
+		is_private_inline: bool, start_at_one: bool, layer: u32
 	) -> Result<(FlexibleDeclarationValue, Span), PunybufError> {
 		let brackets = peekable.next().ok_or(parser_err!(
 			before_decl, "this situation should be impossible, lol"
@@ -545,7 +547,7 @@ impl ParserContext {
 			TokenData::CurlyBraces(inside) => Ok((
 				self.parse_struct_decl(
 					inside,
-					if is_inline { Some(before_decl) } else { None },
+					if is_private_inline { Some(before_decl) } else { None },
 					layer
 				)?,
 				brackets.span.clone()
@@ -747,7 +749,7 @@ impl ParserContext {
 			}
 		}
 
-		Ok(FlexibleDeclarationValue::StructDeclaration { inline: false, fields, layer })
+		Ok(FlexibleDeclarationValue::StructDeclaration { fields, layer })
 	}
 
 	fn parse_enum_decl(&mut self, tokens: &Vec<Token>, start_at_one: bool, layer: u32)
@@ -812,7 +814,7 @@ impl ParserContext {
 			}
 		}
 
-		Ok(FlexibleDeclarationValue::EnumDeclaration { inline: false, variants, layer })
+		Ok(FlexibleDeclarationValue::EnumDeclaration { variants, layer })
 	}
 
 	fn parse_value_enum_decl(&mut self, tokens: &Vec<Token>, start_at_one: bool, layer: u32)
@@ -866,7 +868,7 @@ impl ParserContext {
 			}
 		}
 
-		Ok(FlexibleDeclarationValue::ValueEnumDeclaration { inline: false, variants, layer })
+		Ok(FlexibleDeclarationValue::ValueEnumDeclaration { variants, layer })
 	}
 
 	fn parse_flags(&mut self, tokens: &Vec<Token>, layer: u32)
@@ -1026,6 +1028,30 @@ impl ParserContext {
 							generics, generic_span: span.clone(),
 						});
 					}
+					TokenData::Equals => {
+						peekable.next();
+						if let Some(Token {
+							data: TokenData::Symbol(..),
+							span: symbol_span
+						}) = peekable.peek() {
+							return Err(parser_err!(
+								thing.span.extend(symbol_span),
+								"aliases cannot be declared inline"
+							));
+						}
+						let (decl, decl_span) = self.parse_decl(
+							peekable,
+							&thing.span,
+							false, false, layer
+						)?;
+						return Ok(ValueReference::InlineDeclaration {
+							symbol: name.to_string(),
+							name_span: thing.span.clone(),
+							attributes: attrs,
+							decl, decl_span,
+							private: false
+						});
+					}
 					TokenData::CurlyBraces(_) |
 					TokenData::Parentheses(_) |
 					TokenData::SquareBrackets(_) => {
@@ -1036,13 +1062,23 @@ impl ParserContext {
 						)?;
 						self.warnings.push(pb_warn!(
 							span,
-							format!("inline declarations are deprecated")
+							format!("private inline declarations are deprecated"),
+							after_error: vec![
+								diagnostic!(Tip,
+									thing.span.clone(),
+									format!(
+										"tip: put a `=` after `{name}`, which \
+										will allow {name} to be referenced from anywhere"
+									)
+								)
+							]
 						));
 						return Ok(ValueReference::InlineDeclaration {
 							symbol: name.to_string(),
 							name_span: thing.span.clone(),
 							attributes: attrs,
-							decl, decl_span
+							decl, decl_span,
+							private: true
 						});
 					}
 					_ => {}

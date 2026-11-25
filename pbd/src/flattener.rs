@@ -579,12 +579,12 @@ impl PunybufDefinition {
 					is_highest_layer: false
 				}
 			}
-			ValueReference::InlineDeclaration { symbol, name_span, decl, attributes, .. } => {
+			ValueReference::InlineDeclaration { symbol, name_span, decl, attributes, private, .. } => {
 				self.flatten_flexible_decl(
 					symbol.to_string(), name_span.clone(),
 					"".to_string(),
 					attributes,
-					decl, vec![],
+					decl, private, vec![],
 					Span::impossible()
 				);
 				PBTypeRef {
@@ -638,21 +638,24 @@ impl PunybufDefinition {
 		&mut self,
 		name: String, name_span: Span,
 		doc: String, attrs: HashMap<String, Option<String>>,
-		decl: FlexibleDeclarationValue,
+		decl: FlexibleDeclarationValue, private: bool,
 		generic_params: Vec<String>, generic_span: Span
 	) {
 		// Rust annoyance: the next line fails without `.clone()` but
 		// shouldn't because we just reassign it on the next line.
 		// I think that's because Rust doesn't differentiate between moving `self`
 		// and moving `self.something`.
-		let inline_owner = self.context_inline_owner.clone();
+		let mut inline_owner = self.context_inline_owner.clone();
 		let revert_owner = inline_owner.clone();
 		self.context_inline_owner = Some((name.clone(), name_span.clone()));
+		if !private {
+			inline_owner = None;
+
+		} else if inline_owner == None {
+			panic!("bad state: root-level declaration {:?} marked inline", name_span)
+		}
 		match decl {
-			FlexibleDeclarationValue::EnumDeclaration { inline, layer, variants } => {
-				if inline_owner == None && inline {
-					panic!("bad state: root-level declaration marked inline")
-				}
+			FlexibleDeclarationValue::EnumDeclaration { layer, variants } => {
 				let variants = variants.into_iter().map(|ev| self.flatten_enum_variant(ev)).collect();
 				self.types.push(PBTypeDef::Enum {
 					name, name_span,
@@ -663,10 +666,7 @@ impl PunybufDefinition {
 					is_highest_layer: false,
 				})
 			}
-			FlexibleDeclarationValue::StructDeclaration { inline, layer, fields } => {
-				if inline_owner == None && inline {
-					panic!("bad state: root-level declaration marked inline")
-				}
+			FlexibleDeclarationValue::StructDeclaration { layer, fields } => {
 				let fields = fields.into_iter().map(|f| self.flatten_field(f)).collect();
 				self.types.push(PBTypeDef::Struct {
 					name, name_span,
@@ -677,10 +677,7 @@ impl PunybufDefinition {
 					is_highest_layer: false,
 				})
 			}
-			FlexibleDeclarationValue::ValueEnumDeclaration { inline, layer, variants } => {
-				if inline_owner == None && inline {
-					panic!("bad state: root-level declaration marked inline")
-				}
+			FlexibleDeclarationValue::ValueEnumDeclaration { layer, variants } => {
 				let variants = variants.into_iter().map(|ev| self.flatten_value_enum_variant(ev)).collect();
 				self.types.push(PBTypeDef::Enum {
 					name, name_span,
@@ -785,7 +782,7 @@ pub(crate) fn flatten(decls: Vec<Declaration>, includes_common: bool) -> Result<
 					decl.symbol,
 					decl.symbol_span,
 					decl.doc, decl.attrs,
-					val,
+					val, false,
 					generic_params, generic_span,
 				);
 			}

@@ -63,13 +63,13 @@ User = {
 	age: UInt
 	id: U64
 	favorite_things: Array<String>
-	current_mood: UserMood [
+	current_mood: UserMood = [
 		Neutral, Happy, Sad,
 		ThinkingAbout: String
 	]
 }
 ```
-Inlining allows whoever is reading our file to not have to jump around the file while reading one type. Although the compiler won't let you use your inlined type anywhere else, inlining has no effect on the binary representation, so you can always change you mind later.
+Inlining allows whoever is reading our file to not have to jump around the file while reading one type. Inlining has no effect on the binary representation, so you can always change you mind later and move the declaration outside.
 
 Some enums always take values:
 ```pbd
