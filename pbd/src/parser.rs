@@ -556,10 +556,19 @@ impl ParserContext {
 				self.parse_enum_decl(inside, start_at_one, layer)?,
 				brackets.span.clone()
 			)),
-			TokenData::Parentheses(inside) => Ok((
-				self.parse_value_enum_decl(inside, start_at_one, layer)?,
-				brackets.span.clone()
-			)),
+			TokenData::Parentheses(inside) => {
+				// TODO:1.0: deprecate value enums and get rid of
+				// the distiction on the AST level
+
+				// self.warnings.push(pb_warn!(
+				// 	brackets.span,
+				// 	format!("value enums are deprecated")
+				// ));
+				Ok((
+					self.parse_value_enum_decl(inside, start_at_one, layer)?,
+					brackets.span.clone()
+				))
+			}
 			_ => {
 				Err(parser_err!(
 					brackets.span,
