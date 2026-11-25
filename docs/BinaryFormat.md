@@ -3,7 +3,9 @@ Some libraries may not provide a native implementation for Punybuf RPC. If that'
 # Binary format
 Provided the implementation knows a type, it must be able to always decode the value without any additional properties (like length). This means implementations must be able to be streamed back-to-back with the `deserialize()` function repeatedly called on the stream.
 
-Any value must have exactly one way of being encoded. If and only if `val1 == val2`, `serialize(val1)` must always be bit-for-bit equal to `serialize(val2)`
+Any value within one version of the format must have exactly one way of being encoded. If and only if `val1 == val2`, `serialize(val1)` must always be bit-for-bit equal to `serialize(val2)`.
+
+Note that this does not apply to deserialization across different stages of protocol evolution. Because of extensions, the deserialization process is lossy and values that appear equal on one side may have come from different representations on the wire. This is fixed by `@sealed` types.
 
 ## Types
 After resolving aliases, there are three kinds of types:

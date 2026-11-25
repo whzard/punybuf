@@ -76,3 +76,5 @@ Options:
 - Document capabilities
 - Finish documentation
 - Support `doc`s and attributes for files
+- Rust: maybe rework the API to use a `PBSerializer` / `PBDeserializer` instead of the read trait
+- Rust: or allow for passing options to the serialize / deserialize methods.
