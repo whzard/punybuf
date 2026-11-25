@@ -39,7 +39,11 @@ fn main() {
 		.arg(arg!(<INPUT> "The .pbd definition file").required(true))
 		.arg(arg!(-q --quiet "Do not print JSON into stdout"))
 		.arg(arg!(-l --loud "Do print JSON into stdout, overrides -q"))
-		.arg(arg!(-o --out <OUT> "Output - only .rs, .json files supported. Implies -q. Allows multiple occurrences.").action(ArgAction::Append))
+		.arg(arg!(-W --"no-warn" "Silence warnings"))
+		.arg(arg!(-o --out <OUT>
+			"Output - only .rs, .json files supported. \
+			Implies -q. Allows multiple occurrences."
+		).action(ArgAction::Append))
 		.arg(arg!(-c --compat <JSON>
 			"Check binary compatibility with the previous version (json file). \
 			Aborts if they are not compatible."
@@ -48,8 +52,14 @@ fn main() {
 		.arg(arg!(--verbose "Be verbose. Will print a lot of unnecessary things."))
 		.arg(arg!(--"no-resolve" "Skip `@resolve`-ing aliases."))
 		.arg(arg!(--"no-docs" "Do not generate doc-comments. Doesn't affect json."))
-		.arg(arg!(--"rust:tokio" "Generate async rust code for tokio. Affects only `.rs` files from --out."))
-		.arg(arg!(--"html:template" <PATH> "Path to the template to be used to generate `.html` files."))
+		.arg(arg!(--"rust:tokio"
+			"Generate async rust code for tokio. \
+			Affects only `.rs` files from --out."
+		))
+		.arg(arg!(--"html:template" <PATH>
+			"Path to the template to be used \
+			to generate `.html` files."
+		))
 		.get_matches()
 	;
 
@@ -60,6 +70,7 @@ fn main() {
 	let verbose = args.get_flag("verbose");
 	let resolve = !args.get_flag("no-resolve");
 	let docs = !args.get_flag("no-docs");
+	let warn = !args.get_flag("no-warn");
 	let check_binary = args.get_one::<String>("compat");
 
 	macro_rules! verboseln {
@@ -74,14 +85,20 @@ fn main() {
 			.map_err(|e| e.to_string())?
 			.map_err(|e| e.to_string())?;
 
-		verboseln!("Tokens: {:?}", tokens.tokens);
+		verboseln!("Tokens: {:#?}", tokens.tokens);
 
 		let mut p = Parser::new(&tokens);
 		let decls = p.parse().map_err(|e| e.to_string())?;
-		verboseln!("Decls: {:?}", decls);
+		verboseln!("Decls: {:#?}", decls);
+
+		if warn {
+			for warning in p.warnings() {
+				eprintln!("{YELLOW}{BOLD}warning:{NORMAL} {warning}");
+			}
+		}
 
 		let mut def: PunybufDefinition = flatten(decls, includes_common).map_err(|e| e.to_string())?;
-		verboseln!("Definition: {:?}", def);
+		verboseln!("Definition: {:#?}", def);
 		def.validate().map_err(|e| e.to_string())?;
 
 		LayerResolver::new(resolve).resolve(&mut def);

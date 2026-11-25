@@ -72,6 +72,7 @@ use crate::{
 /// The parsed (but not yet validated) Punybuf definition
 pub struct Parsed {
 	declarations: Vec<Declaration>,
+	warnings: Vec<PunybufError>,
 	includes_common: bool,
 	resolve_aliases: bool,
 }
@@ -89,12 +90,18 @@ impl PunybufParser {
 			Err(e) => return Err(e)
 		};
 
-		let declarations = match Parser::new(&tokens).parse() {
+		let mut parser = Parser::new(&tokens);
+		let declarations = match parser.parse() {
 			Ok(v) => v,
 			Err(e) => return Ok(Err(e))
 		};
 
-		Ok(Ok(Parsed { declarations, includes_common, resolve_aliases: true }))
+		let warnings = parser.take_warnings();
+
+		Ok(Ok(Parsed {
+			declarations, warnings,
+			includes_common, resolve_aliases: true
+		}))
 	}
 	/// Parse the contents of the string, without caring about where it
 	/// came from. `include`s in the source code are not allowed,
@@ -118,8 +125,14 @@ impl PunybufParser {
 	{
 		let mut lexer = Lexer::new(contents, file_name, include_handler);
 		let tokens = lexer.lex()?;
-		let declarations = Parser::new(&tokens).parse()?;
-		Ok(Parsed { declarations, includes_common: lexer.includes_common, resolve_aliases: true })
+		let mut parser = Parser::new(&tokens);
+		let declarations = parser.parse()?;
+		let warnings = parser.take_warnings();
+		Ok(Parsed {
+			declarations, warnings,
+			includes_common: lexer.includes_common,
+			resolve_aliases: true
+		})
 	}
 }
 
@@ -134,6 +147,10 @@ impl Parsed {
 	pub fn resolve_aliases(mut self, resolve_aliases: bool) -> Self {
 		self.resolve_aliases = resolve_aliases;
 		self
+	}
+	/// Get the warnings generated during parsing.
+	pub fn warnings(&self) -> impl Iterator<Item = &PunybufError> {
+		self.warnings.iter()
 	}
 	/// Resolve and validate the definition
 	pub fn resolve(self) -> Result<PunybufDefinition, PunybufError> {

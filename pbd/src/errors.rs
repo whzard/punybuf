@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{fmt::Display, ops::Add};
 
 use crate::lexer::Span;
 
@@ -213,6 +213,7 @@ impl Diagnostic {
 	/// the diagnostic and pointing at the correct place in the source
 	/// code.
 	pub fn explain(&self) -> String {
+		// TODO: this code is a mess
 		if self.span == Span::impossible() {
 			let color = self.level.get_ansi_color();
 			return format!(
@@ -227,15 +228,21 @@ impl Diagnostic {
 		let color = self.level.get_ansi_color();
 		let symbol = self.level.get_symbol();
 
-		let mut extend_for = (
-			self.span.loc_end.col as isize - self.span.loc_start.col as isize
-		).unsigned_abs();
+		// This code is useless because it only affects the case when
+		// both the start and the end on the same line.
+		let mut max_line_len = self.span.loc_start.col.add(1)
+			.max(self.span.loc_end.col);
+		let mut line_spaces = self.span.loc_start.col
+			.min(self.span.loc_end.col.saturating_sub(1));
 
 		let mut digits = 3;
+
+		let single_line = self.span.loc_start.row == self.span.loc_end.row;
 
 		let mut lines = String::new();
 		for (row, line) in contents.lines().enumerate().skip(self.span.loc_start.row) {
 			if row > self.span.loc_end.row { break }
+			let num_whitespace = line.chars().take_while(|c| c.is_whitespace()).count();
 			let mut fmt_line = line.replace("\t", " ");
 			if row == self.span.loc_start.row {
 				fmt_line.insert_str(
@@ -260,13 +267,18 @@ impl Diagnostic {
 			if row_digits > digits {
 				digits = row_digits;
 			}
+			if
+				!single_line &&
+				line_spaces > num_whitespace
+			{
+				line_spaces = num_whitespace;
+			}
 			let len = line.chars().count();
 			if
-				row != self.span.loc_end.row &&
-				row != self.span.loc_start.row &&
-				len > extend_for
+				!single_line &&
+				len > max_line_len
 			{
-				extend_for = len;
+				max_line_len = len;
 			}
 		}
 
@@ -288,8 +300,8 @@ impl Diagnostic {
 			row = self.span.loc_start.row + 1,
 			digit_spaces = " ".repeat(digits),
 			col = self.span.loc_start.col + 1,
-			spaces = " ".repeat(self.span.loc_start.col.min(self.span.loc_end.col.saturating_sub(1))),
-			symbol = symbol.repeat(extend_for),
+			spaces = " ".repeat(line_spaces),
+			symbol = symbol.repeat(max_line_len - line_spaces),
 			content = self.content
 		)
 	}
@@ -390,6 +402,52 @@ macro_rules! pb_err {
 }
 
 pub(crate) use pb_err;
+
+/// (span: Span, error: String, info: ErrorInfo)
+macro_rules! pb_warn {
+	($span:expr, $err:expr, $expl:expr) => {
+		{
+			use crate::errors::diagnostic;
+			let e = $expl;
+			PunybufError {
+				before_error: e.before_error,
+				after_error: e.after_error,
+				display_error: e.explain_error,
+				error: diagnostic!(Warning,
+					$span.clone(),
+					$err
+				),
+			}
+		}
+	};
+	($span:expr, $err:expr, $($prop_name:ident: $prop:expr),+) => {
+		{
+			use crate::errors::diagnostic;
+			PunybufError {
+				error: diagnostic!(Warning,
+					$span.clone(),
+					$err
+				),
+				$($prop_name: $prop),+,
+				..PunybufError::default()
+			}
+		}
+	};
+	($span:expr, $err:expr) => {
+		PunybufError {
+			before_error: vec![],
+			after_error: vec![],
+			display_error: true,
+			error: crate::errors::diagnostic!(Warning,
+				$span.clone(),
+				$err
+			),
+		}
+	};
+}
+
+pub(crate) use pb_warn;
+
 
 macro_rules! parser_err {
 	($span:expr, $string:literal, $($rpt:expr),+) => {

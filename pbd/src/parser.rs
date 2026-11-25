@@ -1,8 +1,9 @@
 use std::collections::HashMap;
+use std::mem;
 use std::{iter::Peekable, slice::Iter, vec};
 
 use crate::errors::{
-	parser_err, pb_err, ErrorInfo, PunybufError,
+	ErrorInfo, PunybufError, parser_err, pb_err, pb_warn,
 };
 
 use crate::lexer::{LexerOutput, Span, Token, TokenData};
@@ -147,14 +148,26 @@ pub(crate) struct Declaration {
 	pub(crate) doc: String
 }
 
+struct ParserContext {
+	warnings: Vec<PunybufError>
+}
+
+impl ParserContext {
+	fn new() -> Self {
+		Self { warnings: vec![] }
+	}
+}
+
 pub struct Parser<'parser> {
 	peekable: Peekable<Iter<'parser, Token>>,
+	context: ParserContext,
 }
 
 impl<'parser> Parser<'parser> {
-	pub fn new(tokens: &'parser LexerOutput) -> Self {
+	pub(crate) fn new(tokens: &'parser LexerOutput) -> Self {
 		Self {
-			peekable: tokens.tokens.iter().peekable()
+			peekable: tokens.tokens.iter().peekable(),
+			context: ParserContext::new(),
 		}
 	}
 	pub(crate) fn parse(&mut self) -> Result<Vec<Declaration>, PunybufError> {
@@ -163,6 +176,9 @@ impl<'parser> Parser<'parser> {
 		let mut next_attrs = HashMap::<&String, (&Option<String>, &Span)>::new();
 
 		let mut layer = 0u32;
+
+		self.context = ParserContext::new();
+		let cx = &mut self.context;
 
 		// TODO: make these errors just as pretty everywhere
 		while let Some(tk) = self.peekable.next() {
@@ -255,7 +271,7 @@ impl<'parser> Parser<'parser> {
 							let next = self.peekable.peek();
 							match next {
 								Some(Token { data: TokenData::Symbol(_), span: _ }) => {
-									let refr = Parser::parse_reference(
+									let refr = cx.parse_reference(
 										&mut self.peekable, &equals_or_colon.span, layer
 									)?;
 									value = DeclarationValue::AliasDeclaration {
@@ -265,7 +281,7 @@ impl<'parser> Parser<'parser> {
 									};
 								}
 								_ => {
-									let (flex, val_span) = Parser::parse_decl(
+									let (flex, val_span) = cx.parse_decl(
 										&mut self.peekable, &equals_or_colon.span,
 										false, false, layer,
 									)?;
@@ -298,7 +314,7 @@ impl<'parser> Parser<'parser> {
 
 							let argument = match &next.data {
 								TokenData::Symbol(_) => {
-									let refr = Parser::parse_reference(
+									let refr = cx.parse_reference(
 										&mut self.peekable, &equals_or_colon.span, layer
 									)?;
 									CommandArgument::Reference(refr)
@@ -308,7 +324,7 @@ impl<'parser> Parser<'parser> {
 										self.peekable.next();
 										CommandArgument::None
 									} else {
-										let decl = Parser::parse_decl(
+										let decl = cx.parse_decl(
 											&mut self.peekable, &equals_or_colon.span,
 											false, false, layer
 										)?;
@@ -372,7 +388,7 @@ impl<'parser> Parser<'parser> {
 								));
 							}
 
-							let ret = Parser::parse_reference(&mut self.peekable, &arrow.span, layer)?;
+							let ret = cx.parse_reference(&mut self.peekable, &arrow.span, layer)?;
 
 							let mut err = None;
 							let mut err_span = Span::impossible();
@@ -381,7 +397,7 @@ impl<'parser> Parser<'parser> {
 								Some(Token { data: TokenData::Bang, span }) => {
 									self.peekable.next();
 
-									let (decl, decl_span) = Parser::parse_decl(
+									let (decl, decl_span) = cx.parse_decl(
 										&mut self.peekable, span,
 										false, true, layer
 									)?;
@@ -485,13 +501,21 @@ impl<'parser> Parser<'parser> {
 
 		Ok(decls)
 	}
+	pub(crate) fn warnings(&self) -> &Vec<PunybufError> {
+		&self.context.warnings
+	}
+	pub(crate) fn take_warnings(&mut self) -> Vec<PunybufError> {
+		mem::take(&mut self.context.warnings)
+	}
+}
 
-	fn parse_generics(tokens: &Vec<Token>, layer: u32) -> Result<Vec<ValueReference>, PunybufError> {
+impl ParserContext {
+	fn parse_generics(&mut self, tokens: &Vec<Token>, layer: u32) -> Result<Vec<ValueReference>, PunybufError> {
 		let mut generics = Vec::new();
 		let mut peekable = tokens.iter().peekable();
 
 		while let Some(_) = peekable.peek() {
-			let refr = Parser::parse_reference(&mut peekable, &Span::impossible(), layer)?;
+			let refr = self.parse_reference(&mut peekable, &Span::impossible(), layer)?;
 			let comma = peekable.next();
 			match comma {
 				Some(Token { data: TokenData::Comma, span: _ }) => {}
@@ -510,7 +534,7 @@ impl<'parser> Parser<'parser> {
 	}
 
 	/// Consumes the next token, which is expected to be (), {} or []
-	fn parse_decl(
+	fn parse_decl(&mut self, 
 		peekable: &mut Peekable<Iter<Token>>, before_decl: &Span,
 		is_inline: bool, start_at_one: bool, layer: u32
 	) -> Result<(FlexibleDeclarationValue, Span), PunybufError> {
@@ -519,7 +543,7 @@ impl<'parser> Parser<'parser> {
 		))?;
 		match &brackets.data {
 			TokenData::CurlyBraces(inside) => Ok((
-				Parser::parse_struct_decl(
+				self.parse_struct_decl(
 					inside,
 					if is_inline { Some(before_decl) } else { None },
 					layer
@@ -527,11 +551,11 @@ impl<'parser> Parser<'parser> {
 				brackets.span.clone()
 			)),
 			TokenData::SquareBrackets(inside) => Ok((
-				Parser::parse_enum_decl(inside, start_at_one, layer)?,
+				self.parse_enum_decl(inside, start_at_one, layer)?,
 				brackets.span.clone()
 			)),
 			TokenData::Parentheses(inside) => Ok((
-				Parser::parse_value_enum_decl(inside, start_at_one, layer)?,
+				self.parse_value_enum_decl(inside, start_at_one, layer)?,
 				brackets.span.clone()
 			)),
 			_ => {
@@ -543,7 +567,7 @@ impl<'parser> Parser<'parser> {
 		}
 	}
 
-	fn parse_struct_decl(tokens: &Vec<Token>, before_inline_decl: Option<&Span>, layer: u32)
+	fn parse_struct_decl(&mut self, tokens: &Vec<Token>, before_inline_decl: Option<&Span>, layer: u32)
 		-> Result<FlexibleDeclarationValue, PunybufError>
 	{
 		let mut fields = vec![];
@@ -647,7 +671,7 @@ impl<'parser> Parser<'parser> {
 									));
 								}
 							};
-							let flags = Some(Parser::parse_flags(&inner, layer)?);
+							let flags = Some(self.parse_flags(&inner, layer)?);
 							fields.push(Field {
 								name: format!("{anonymous_flags_number}_flags"),
 								name_span: token.span.clone(),
@@ -662,7 +686,7 @@ impl<'parser> Parser<'parser> {
 							anonymous_flags_number += 1;
 						}
 						TokenData::Colon => {
-							let refr = Parser::parse_reference(&mut peekable, &next.span, layer)?;
+							let refr = self.parse_reference(&mut peekable, &next.span, layer)?;
 							let mut field_flags = None;
 							match peekable.peek() {
 								None => {},
@@ -688,7 +712,7 @@ impl<'parser> Parser<'parser> {
 												));
 											}
 										};
-										let flags = Parser::parse_flags(&inner, layer)?;
+										let flags = self.parse_flags(&inner, layer)?;
 										field_flags = Some(flags);
 									}
 								}
@@ -726,7 +750,7 @@ impl<'parser> Parser<'parser> {
 		Ok(FlexibleDeclarationValue::StructDeclaration { inline: false, fields, layer })
 	}
 
-	fn parse_enum_decl(tokens: &Vec<Token>, start_at_one: bool, layer: u32)
+	fn parse_enum_decl(&mut self, tokens: &Vec<Token>, start_at_one: bool, layer: u32)
 		-> Result<FlexibleDeclarationValue, PunybufError>
 	{
 		let mut variants = vec![];
@@ -754,7 +778,7 @@ impl<'parser> Parser<'parser> {
 					match peekable.peek() {
 						Some(Token { data: TokenData::Colon, span }) => {
 							peekable.next(); // Consume the colon
-							value = Some(Parser::parse_reference(&mut peekable, span, layer)?);
+							value = Some(self.parse_reference(&mut peekable, span, layer)?);
 						}
 						_ => {}
 					}
@@ -791,7 +815,7 @@ impl<'parser> Parser<'parser> {
 		Ok(FlexibleDeclarationValue::EnumDeclaration { inline: false, variants, layer })
 	}
 
-	fn parse_value_enum_decl(tokens: &Vec<Token>, start_at_one: bool, layer: u32)
+	fn parse_value_enum_decl(&mut self, tokens: &Vec<Token>, start_at_one: bool, layer: u32)
 		-> Result<FlexibleDeclarationValue, PunybufError>
 	{
 		let mut variants = vec![];
@@ -814,7 +838,7 @@ impl<'parser> Parser<'parser> {
 					next_doc = Some(doc);
 				}
 				TokenData::Symbol(_) => {
-					let refr = Parser::parse_reference(&mut peekable, &Span::impossible(), layer)?;
+					let refr = self.parse_reference(&mut peekable, &Span::impossible(), layer)?;
 					variants.push(ValueEnumVariant {
 						discriminant: counter,
 						value: refr,
@@ -845,7 +869,7 @@ impl<'parser> Parser<'parser> {
 		Ok(FlexibleDeclarationValue::ValueEnumDeclaration { inline: false, variants, layer })
 	}
 
-	fn parse_flags(tokens: &Vec<Token>, layer: u32)
+	fn parse_flags(&mut self, tokens: &Vec<Token>, layer: u32)
 		-> Result<Vec<FieldFlag>, PunybufError>
  	{
 		let mut peekable = tokens.iter().peekable();
@@ -885,7 +909,7 @@ impl<'parser> Parser<'parser> {
 						Some(Token { data: TokenData::Colon, span }) => {
 							peekable.next(); // Consumes the colon
 
-							refr = Some(Parser::parse_reference(&mut peekable, span, layer)?);
+							refr = Some(self.parse_reference(&mut peekable, span, layer)?);
 							match peekable.peek() {
 								Some(Token { data: TokenData::Dot, span: dot_span }) => {
 									return Err(pb_err!(
@@ -946,7 +970,7 @@ impl<'parser> Parser<'parser> {
 	}
 
 	/// Consumes the next token, which is expected to be a Symbol
-	fn parse_reference(peekable: &mut Peekable<Iter<Token>>, before_sym: &Span, layer: u32)
+	fn parse_reference(&mut self, peekable: &mut Peekable<Iter<Token>>, before_sym: &Span, layer: u32)
 		-> Result<ValueReference, PunybufError>
 	{
 		let mut thing = peekable.next().ok_or(parser_err!(
@@ -976,7 +1000,7 @@ impl<'parser> Parser<'parser> {
 				match data {
 					TokenData::AngleBrackets(inside) => {
 						peekable.next();
-						let generics = Parser::parse_generics(&inside, layer)?;
+						let generics = self.parse_generics(&inside, layer)?;
 						match peekable.peek() {
 							Some(Token { data: TokenData::CurlyBraces(_), span: braces_span }) => {
 								return Err(pb_err!(
@@ -1005,11 +1029,15 @@ impl<'parser> Parser<'parser> {
 					TokenData::CurlyBraces(_) |
 					TokenData::Parentheses(_) |
 					TokenData::SquareBrackets(_) => {
-						let (decl, decl_span) = Parser::parse_decl(
+						let (decl, decl_span) = self.parse_decl(
 							peekable,
 							&thing.span,
 							true, false, layer
 						)?;
+						self.warnings.push(pb_warn!(
+							span,
+							format!("inline declarations are deprecated")
+						));
 						return Ok(ValueReference::InlineDeclaration {
 							symbol: name.to_string(),
 							name_span: thing.span.clone(),
