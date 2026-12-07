@@ -602,7 +602,7 @@ impl<'a> RustAlternator<'a> {
 						write!(&mut w, "{}, ", flag_set).unwrap();
 						flag_set = !flag_set;
 					} else {
-						if flag_val_set && self.depth >= 5 {
+						if flag_val_set && self.depth <= 5 {
 							write!(&mut w, "Some(").unwrap();
 							self.depth += 1;
 							self.write_ref(&mut w, flag.index("value"), true);
