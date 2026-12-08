@@ -25,6 +25,13 @@ export default grammar({
       $.commanddecl
     ),
 
+    curly_begin: $ => "{",
+    curly_end: $ => "}",
+    square_begin: $ => "[",
+    square_end: $ => "]",
+    paren_begin: $ => "(",
+    paren_end: $ => ")",
+
     attr: $ => seq("@", $.attr_key_string, optional(seq("(", $.attr_value_inside, ")"))),
     attr_key_string: $ => /[^\( \n]+/,
     // attr_value: $ => seq("(", $.attr_value_inside, ")"),
@@ -51,31 +58,36 @@ export default grammar({
     generic_params: $ => seq(field("open", "<"), repeat(seq($.symbol, optional(","))), field("close", ">")),
     typedef: $ => choice($.struct, $.enum, $.value_enum),
 
-    reference: $ => seq(repeat($.attr), $.symbol, optional($.generic_args), optional($.typedef)),
+    reference: $ => seq(
+      repeat($.attr), $.symbol,
+      optional($.generic_args),
+      optional("="),
+      optional($.typedef)
+    ),
     generic_args: $ => seq(field("open", "<"), repeat($.reference), field("close", ">")),
 
     struct: $ => seq(
-      field("open", "{"),
+      $.curly_begin,
       repeat(choice($.doc, prec(2, $.attr), $.struct_field, $.anonymous_flags)),
-      field("close", "}")
+      $.curly_end
     ),
     struct_field: $ => seq(
       $.symbol, ":", $.reference,
-      optional(seq(".", field("open", "{"), repeat(choice($.doc, $.attr, $.flags)), field("close", "}")))
+      optional(seq(".", $.curly_begin, repeat(choice($.doc, $.attr, $.flags)), $.curly_end))
     ),
     flags: $ => seq($.symbol, "?", optional(seq(":", $.reference))),
     anonymous_flags: $ => seq(
       $.reference, ".",
-      field("open", "{"),
+      $.curly_begin,
       repeat(choice($.doc, $.attr, $.flags)),
-      field("close", "}")
+      $.curly_end
     ),
 
     enum: $ => seq(
-      field("open", "["),
+      $.square_begin,
       repeat(seq($.enum_variant, ",")),
       optional($.enum_variant),
-      field("close", "]")
+      $.square_end
     ),
     enum_variant: $ => seq(
       repeat(choice($.doc, $.attr)), $.symbol,
@@ -83,14 +95,14 @@ export default grammar({
     ),
 
     value_enum: $ => seq(
-      field("open", "("),
+      $.paren_begin,
       repeat(seq(choice($.attr, $.doc, $.reference), ",")),
       optional(choice($.attr, $.doc, $.reference)),
-      field("close", ")"),
+      $.paren_end,
     ),
 
     commanddecl: $ => seq($.symbol, ":", $.command_arg, "->", $.reference, optional($.command_error)),
-    command_arg: $ => choice($.struct, $.reference, seq(field("open", "("), field("close", ")"))),
+    command_arg: $ => choice($.struct, $.reference, seq($.paren_begin, $.paren_end)),
     command_error: $ => seq("!", choice($.enum, $.value_enum))
   }
 });

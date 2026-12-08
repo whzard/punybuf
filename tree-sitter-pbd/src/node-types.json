@@ -2,34 +2,21 @@
   {
     "type": "anonymous_flags",
     "named": true,
-    "fields": {
-      "close": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "}",
-            "named": false
-          }
-        ]
-      },
-      "open": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "{",
-            "named": false
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": true,
       "required": true,
       "types": [
         {
           "type": "attr",
+          "named": true
+        },
+        {
+          "type": "curly_begin",
+          "named": true
+        },
+        {
+          "type": "curly_end",
           "named": true
         },
         {
@@ -88,32 +75,19 @@
   {
     "type": "command_arg",
     "named": true,
-    "fields": {
-      "close": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": ")",
-            "named": false
-          }
-        ]
-      },
-      "open": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "(",
-            "named": false
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
-      "multiple": false,
-      "required": false,
+      "multiple": true,
+      "required": true,
       "types": [
+        {
+          "type": "paren_begin",
+          "named": true
+        },
+        {
+          "type": "paren_end",
+          "named": true
+        },
         {
           "type": "reference",
           "named": true
@@ -271,34 +245,21 @@
   {
     "type": "enum",
     "named": true,
-    "fields": {
-      "close": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "]",
-            "named": false
-          }
-        ]
-      },
-      "open": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "[",
-            "named": false
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "enum_variant",
+          "named": true
+        },
+        {
+          "type": "square_begin",
+          "named": true
+        },
+        {
+          "type": "square_end",
           "named": true
         }
       ]
@@ -472,6 +433,16 @@
     }
   },
   {
+    "type": "paren_begin",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "paren_end",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "reference",
     "named": true,
     "fields": {},
@@ -515,33 +486,22 @@
     }
   },
   {
+    "type": "square_begin",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "square_end",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "struct",
     "named": true,
-    "fields": {
-      "close": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "}",
-            "named": false
-          }
-        ]
-      },
-      "open": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "{",
-            "named": false
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "anonymous_flags",
@@ -549,6 +509,14 @@
         },
         {
           "type": "attr",
+          "named": true
+        },
+        {
+          "type": "curly_begin",
+          "named": true
+        },
+        {
+          "type": "curly_end",
           "named": true
         },
         {
@@ -565,34 +533,21 @@
   {
     "type": "struct_field",
     "named": true,
-    "fields": {
-      "close": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "}",
-            "named": false
-          }
-        ]
-      },
-      "open": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "{",
-            "named": false
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": true,
       "required": true,
       "types": [
         {
           "type": "attr",
+          "named": true
+        },
+        {
+          "type": "curly_begin",
+          "named": true
+        },
+        {
+          "type": "curly_end",
           "named": true
         },
         {
@@ -667,31 +622,10 @@
   {
     "type": "value_enum",
     "named": true,
-    "fields": {
-      "close": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": ")",
-            "named": false
-          }
-        ]
-      },
-      "open": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "(",
-            "named": false
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "attr",
@@ -699,6 +633,14 @@
         },
         {
           "type": "doc",
+          "named": true
+        },
+        {
+          "type": "paren_begin",
+          "named": true
+        },
+        {
+          "type": "paren_end",
           "named": true
         },
         {
@@ -782,6 +724,14 @@
     "extra": true
   },
   {
+    "type": "curly_begin",
+    "named": true
+  },
+  {
+    "type": "curly_end",
+    "named": true
+  },
+  {
     "type": "digit",
     "named": true
   },
@@ -808,13 +758,5 @@
   {
     "type": "symbol",
     "named": true
-  },
-  {
-    "type": "{",
-    "named": false
-  },
-  {
-    "type": "}",
-    "named": false
   }
 ]

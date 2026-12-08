@@ -34,6 +34,30 @@
         }
       ]
     },
+    "curly_begin": {
+      "type": "STRING",
+      "value": "{"
+    },
+    "curly_end": {
+      "type": "STRING",
+      "value": "}"
+    },
+    "square_begin": {
+      "type": "STRING",
+      "value": "["
+    },
+    "square_end": {
+      "type": "STRING",
+      "value": "]"
+    },
+    "paren_begin": {
+      "type": "STRING",
+      "value": "("
+    },
+    "paren_end": {
+      "type": "STRING",
+      "value": ")"
+    },
     "attr": {
       "type": "SEQ",
       "members": [
@@ -403,6 +427,18 @@
           "type": "CHOICE",
           "members": [
             {
+              "type": "STRING",
+              "value": "="
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
               "type": "SYMBOL",
               "name": "typedef"
             },
@@ -445,12 +481,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "FIELD",
-          "name": "open",
-          "content": {
-            "type": "STRING",
-            "value": "{"
-          }
+          "type": "SYMBOL",
+          "name": "curly_begin"
         },
         {
           "type": "REPEAT",
@@ -481,12 +513,8 @@
           }
         },
         {
-          "type": "FIELD",
-          "name": "close",
-          "content": {
-            "type": "STRING",
-            "value": "}"
-          }
+          "type": "SYMBOL",
+          "name": "curly_end"
         }
       ]
     },
@@ -516,12 +544,8 @@
                   "value": "."
                 },
                 {
-                  "type": "FIELD",
-                  "name": "open",
-                  "content": {
-                    "type": "STRING",
-                    "value": "{"
-                  }
+                  "type": "SYMBOL",
+                  "name": "curly_begin"
                 },
                 {
                   "type": "REPEAT",
@@ -544,12 +568,8 @@
                   }
                 },
                 {
-                  "type": "FIELD",
-                  "name": "close",
-                  "content": {
-                    "type": "STRING",
-                    "value": "}"
-                  }
+                  "type": "SYMBOL",
+                  "name": "curly_end"
                 }
               ]
             },
@@ -606,12 +626,8 @@
           "value": "."
         },
         {
-          "type": "FIELD",
-          "name": "open",
-          "content": {
-            "type": "STRING",
-            "value": "{"
-          }
+          "type": "SYMBOL",
+          "name": "curly_begin"
         },
         {
           "type": "REPEAT",
@@ -634,12 +650,8 @@
           }
         },
         {
-          "type": "FIELD",
-          "name": "close",
-          "content": {
-            "type": "STRING",
-            "value": "}"
-          }
+          "type": "SYMBOL",
+          "name": "curly_end"
         }
       ]
     },
@@ -647,12 +659,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "FIELD",
-          "name": "open",
-          "content": {
-            "type": "STRING",
-            "value": "["
-          }
+          "type": "SYMBOL",
+          "name": "square_begin"
         },
         {
           "type": "REPEAT",
@@ -683,12 +691,8 @@
           ]
         },
         {
-          "type": "FIELD",
-          "name": "close",
-          "content": {
-            "type": "STRING",
-            "value": "]"
-          }
+          "type": "SYMBOL",
+          "name": "square_end"
         }
       ]
     },
@@ -742,12 +746,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "FIELD",
-          "name": "open",
-          "content": {
-            "type": "STRING",
-            "value": "("
-          }
+          "type": "SYMBOL",
+          "name": "paren_begin"
         },
         {
           "type": "REPEAT",
@@ -804,12 +804,8 @@
           ]
         },
         {
-          "type": "FIELD",
-          "name": "close",
-          "content": {
-            "type": "STRING",
-            "value": ")"
-          }
+          "type": "SYMBOL",
+          "name": "paren_end"
         }
       ]
     },
@@ -865,20 +861,12 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "FIELD",
-              "name": "open",
-              "content": {
-                "type": "STRING",
-                "value": "("
-              }
+              "type": "SYMBOL",
+              "name": "paren_begin"
             },
             {
-              "type": "FIELD",
-              "name": "close",
-              "content": {
-                "type": "STRING",
-                "value": ")"
-              }
+              "type": "SYMBOL",
+              "name": "paren_end"
             }
           ]
         }
