@@ -3,8 +3,6 @@
 (attr) @keyword @attribute
 (attr (attr_value_inside) @string)
 (doc) @comment.doc
-(doc_end "]" @comment.doc) ;; HACK: conflicts with "]" @punctuation.bracket
-(doc_nest "[" @comment.doc) ;; HACK: conflicts with "[" @punctuation.bracket
 (reference (symbol) @type)
 (typedecl (symbol) @type)
 (typedecl (generic_params (symbol) @type))
@@ -17,14 +15,14 @@
 "?" @operator
 "!" @operator
 (comment) @comment
-"{" @punctuation.bracket
-"}" @punctuation.bracket
+(curly_begin) @punctuation.bracket
+(curly_end) @punctuation.bracket
+(paren_begin) @punctuation.bracket
+(paren_end) @punctuation.bracket
+(square_begin) @punctuation.bracket
+(square_end) @punctuation.bracket
 "<" @punctuation.bracket
 ">" @punctuation.bracket
-"(" @punctuation.bracket
-")" @punctuation.bracket
-"[" @punctuation.bracket
-"]" @punctuation.bracket
 (enum_variant (symbol) @variable @property @enum)
 (struct_field (symbol) @variable @property)
 (flags (symbol) @variable @property)

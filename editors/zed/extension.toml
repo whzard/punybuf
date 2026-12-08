@@ -1,6 +1,6 @@
 id = "language-pbd"
 name = "Punybuf definition"
-version = "0.0.1"
+version = "0.1.0"
 schema_version = 1
 authors = ["whezard <me@whezard.net>"]
 description = "Punybuf definition language support"
@@ -9,4 +9,4 @@ repository = "https://github.com/whzard/punybuf"
 [grammars.pbd]
 repository = "https://github.com/whzard/punybuf"
 path = "tree-sitter-pbd/"
-rev = "16e30b375c6c56ee6b9cdf3b65c4bd9114a7266b"
+rev = "78380ab1bf4d940d1b16a38b4888e1c0ace229b5"
