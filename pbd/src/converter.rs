@@ -242,7 +242,7 @@ impl ConvertJSON for PunybufDefinition {
 		let mut object = json::parse(input).map_err(|e| e.to_string())?;
 		let version_field = object.remove("version");
 		let versions: Vec<&JsonValue> = version_field.members().collect();
-		if let Some(major) = versions.get(0) && major.as_i32() == Some(1) {
+		if let Some(major) = versions.get(0) && major.as_i32() != Some(1) {
 			return Err(format!(
 				"Version mismatch: expected 1.0, but got {}.{}",
 				major.as_i32().unwrap_or(0),
@@ -428,8 +428,7 @@ fn ref_from_json(obj_ref: &mut JsonValue) -> Result<PBTypeRef, String> {
 	//   is_highest_layer: boolean, is_circular: boolean]
 	let mut iter = obj_ref.members_mut();
 	let name = iter.next().ok_or("invalid reference: no name")?.to_string();
-	let layer = iter.next().ok_or("invalid reference: no layer")?.as_u32()
-		.ok_or("invalid reference: incorrect layer")?;
+	let layer = iter.next().ok_or("invalid reference: no layer")?.as_u32();
 	let obj_generic_params = iter.next().ok_or("invalid reference: no generic_params")?;
 	let mut generic_params = vec![];
 	for obj_ref in obj_generic_params.members_mut() {
@@ -444,7 +443,7 @@ fn ref_from_json(obj_ref: &mut JsonValue) -> Result<PBTypeRef, String> {
 		reference_span: Span::impossible(),
 		generics: generic_params,
 		generic_span: Span::impossible(),
-		resolved_layer: Some(layer),
+		resolved_layer: layer,
 		is_highest_layer,
 		is_circular,
 		// TODO:1.0: currently not included in json
