@@ -649,10 +649,14 @@ impl PunybufDefinition {
 		let revert_owner = inline_owner.clone();
 		self.context_inline_owner = Some((name.clone(), name_span.clone()));
 		if !private {
+			// HACK: just reset it lol
 			inline_owner = None;
-
 		} else if inline_owner == None {
-			panic!("bad state: root-level declaration {:?} marked inline", name_span)
+			// This edge case can actually happen when an inline declaration
+			// is declared as part of a command return type.
+			// Previously we panicked here, now we don't, but things
+			// declared privately in a command return aren't actually
+			// private to the command
 		}
 		match decl {
 			FlexibleDeclarationValue::EnumDeclaration { layer, variants } => {
