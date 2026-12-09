@@ -276,6 +276,7 @@ impl Diagnostic {
 			let len = line.chars().count();
 			if
 				!single_line &&
+				row != self.span.loc_end.row &&
 				len > max_line_len
 			{
 				max_line_len = len;
