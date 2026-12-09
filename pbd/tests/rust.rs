@@ -2,27 +2,20 @@
 // rust code from pbd.
 
 use std::{
-	env, fmt::Write, fs::{self, canonicalize}, hash::Hasher,
+	env, fmt::Write, fs::{self, canonicalize},
 	mem, ops::Index, panic::{self, catch_unwind}, path::Path,
 	process::Command, sync::mpsc::sync_channel,
 	thread::{self, Builder}, time::SystemTime
 };
 
-#[allow(deprecated)]
-use std::hash::SipHasher;
-
 use json::JsonValue;
 use punybuf::{PunybufParser, RustCodegen, ConvertJSON};
 
-pub const RED: &str = "\x1b[91m";
-pub const BLUE: &str = "\x1b[94m";
-pub const YELLOW: &str = "\x1b[93m";
-pub const NORMAL: &str = "\x1b[0m";
-pub const GRAY: &str = "\x1b[30m";
-pub const GREEN: &str = "\x1b[32m";
-#[allow(unused)]
-pub const INTENSE: &str = "\x1b[97m";
-pub const BOLD: &str = "\x1b[1m";
+mod testlib;
+use testlib::{
+	GRAY, GREEN, NORMAL, BOLD, YELLOW, RED,
+	alternator::Alternator
+};
 
 #[derive(Debug)]
 enum TestResult {
@@ -36,7 +29,8 @@ enum TestResult {
 fn main() -> Result<(), ()> {
 	let mut skip = false;
 	let var_skip = env::var("SKIP_CODEGEN").unwrap_or("0".into());
-	if var_skip == "1" {
+	let var_skip_rs = env::var("SKIP_RS").unwrap_or("0".into());
+	if var_skip == "1" || var_skip_rs == "1" {
 		skip = true;
 	}
 
@@ -445,27 +439,6 @@ fn ensure_tests(name: &str, definition: JsonValue) {
 		.expect("failed to write main.rs");
 }
 
-const TEST_NUMS: &[u8] = &[
-	0, 32, 64, 127
-];
-const TEST_FLOATS: &[f32] = &[
-	0., 1., 123., -225., 0.6767,
-	3.14159265, -0.98112,
-];
-
-const TEST_UINTS: &[u64] = &[
-	0, 32, 64, 127, 128, 129,
-	16511, 16512, 16513,
-	2113663, 2113664, 2113665,
-	68721590399, 68721590400, 68721590401,
-	1152921573328437375
-];
-
-const TEST_STRINGS: &[&str] = &[
-	"Hello, world!", "Witaj, świecie",
-	"Привіт, світ", "你好世界",
-	"ಹಲೋ ವರ್ಲ್ಡ್", "emoji \u{2764} \u{1F63A}"
-];
 
 /// Used to keep test results deterministic per file.
 /// Will alternate between different values for strings, numbers, bytes
@@ -477,13 +450,9 @@ struct RustAlternator<'a> {
 	/// This is needed in order to have deep nested structures
 	/// without crashing the process.
 	depth: usize,
-	// The deprecated SipHasher is used here because it allows us
-	// to output deterministic but random-looking output
-	#[allow(deprecated)]
-	hasher: SipHasher
+	inner: Alternator
 }
 
-#[allow(deprecated)]
 impl<'a> RustAlternator<'a> {
 	fn new(definition: &'a JsonValue) -> Self {
 		Self {
@@ -491,7 +460,7 @@ impl<'a> RustAlternator<'a> {
 			generic_args: None,
 			generic_params: Vec::new(),
 			depth: 0,
-			hasher: SipHasher::new_with_keys(24, 42),
+			inner: Alternator::new()
 		}
 	}
 	fn write_type_from_decl(&mut self, w: &mut String, ty: &JsonValue) {
@@ -511,6 +480,9 @@ impl<'a> RustAlternator<'a> {
 				self.write_enum(w, ty);
 			}
 			"alias" => {
+				// why are aliases auto-resolved lol?
+				// not really a problem due to how we create
+				// type aliases in rust
 				let rf = ty.index("alias");
 				self.write_ref(w, rf, true);
 			}
@@ -521,43 +493,7 @@ impl<'a> RustAlternator<'a> {
 		self.generic_params = saved_gen_params;
 	}
 	fn write_enum(&mut self, mut w: &mut String, ty: &JsonValue) {
-		let variants = ty.index("variants");
-		let num_vars = variants.len();
-		self.hasher.write(b"enum");
-		let n = self.hasher.finish() as usize;
-		// eprintln!("{num_vars} {ty}");
-		let mut selected_variant = variants.index(n % num_vars);
-		if self.depth >= 5 {
-			let mut found = false;
-			// Try to select a variant that doesn't go deeper
-			for candidate in variants.members() {
-				if candidate.index("value").is_null() {
-					selected_variant = candidate;
-					found = true;
-					break;
-				}
-			}
-			if !found {
-				// Try one that isn't circular (4th index is `is_circular`)
-				for candidate in variants.members() {
-					let value = candidate.index("value");
-					if !value.index(4).as_bool()
-							.is_some_and(|b| b) {
-						selected_variant = candidate;
-						found = true;
-						break;
-					}
-				}
-			}
-			if !found {
-				eprintln!(
-					"{YELLOW}warning in test generation: \
-					failed to select a variant of `{}` \
-					that doesn't recurse.{NORMAL}",
-					ty.index("name")
-				)
-			}
-		}
+		let selected_variant = self.inner.select_enum(ty, self.depth);
 		let value = selected_variant.index("value");
 		if value.is_null() {
 			// Rust needs to know the type
@@ -624,30 +560,6 @@ impl<'a> RustAlternator<'a> {
 		}
 		write!(w, "}}").unwrap();
 	}
-	fn get_string(&mut self) -> &'static str {
-		self.hasher.write(b"string");
-		let n = self.hasher.finish() as usize;
-		let string = TEST_STRINGS[n % TEST_STRINGS.len()];
-		string
-	}
-	fn get_integer(&mut self) -> u8 {
-		self.hasher.write(b"integer");
-		let n = self.hasher.finish() as usize;
-		let number = TEST_NUMS[n % TEST_NUMS.len()];
-		number
-	}
-	fn get_float(&mut self) -> f32 {
-		self.hasher.write(b"float");
-		let n = self.hasher.finish() as usize;
-		let float = TEST_FLOATS[n % TEST_FLOATS.len()];
-		float
-	}
-	fn get_uint(&mut self) -> u64 {
-		self.hasher.write(b"uint");
-		let n = self.hasher.finish() as usize;
-		let uint = TEST_UINTS[n % TEST_UINTS.len()];
-		uint
-	}
 	fn write_builtin_ref(
 		&mut self, mut w: &mut String,
 		name: &str, layer: u32, is_highest_layer: bool
@@ -658,15 +570,15 @@ impl<'a> RustAlternator<'a> {
 		}
 		match name {
 			"String" => {
-				write!(&mut w, r#"Cow::from("{}")"#, self.get_string()).unwrap();
+				write!(&mut w, r#"Cow::from("{}")"#, self.inner.get_string()).unwrap();
 				true
 			}
 			"UInt" => {
-				write!(&mut w, r#"UInt({})"#, self.get_uint()).unwrap();
+				write!(&mut w, r#"UInt({})"#, self.inner.get_uint()).unwrap();
 				true
 			}
 			"Bytes" => {
-				write!(&mut w, r#""{}".as_bytes().to_owned().into()"#, self.get_string()).unwrap();
+				write!(&mut w, r#""{}".as_bytes().to_owned().into()"#, self.inner.get_string()).unwrap();
 				true
 			}
 			"U64" | "U32" | "U16" | "U8" |
@@ -674,11 +586,11 @@ impl<'a> RustAlternator<'a> {
 			// negative values
 			"I32" | "I64" =>
 			{
-				write!(&mut w, r#"{}"#, self.get_integer()).unwrap();
+				write!(&mut w, r#"{}"#, self.inner.get_integer()).unwrap();
 				true
 			}
 			"F32" | "F64" => {
-				let gotten = self.get_float();
+				let gotten = self.inner.get_float();
 				if gotten.fract() == 0. {
 					write!(&mut w, r#"{}.0"#, gotten).unwrap();
 				} else {
@@ -722,9 +634,7 @@ impl<'a> RustAlternator<'a> {
 				true
 			}
 			"Boolean" => {
-				self.hasher.write(b"boolean");
-				let n = self.hasher.finish() as usize;
-				if n % 2 == 0 {
+				if self.inner.get_bool() {
 					write!(&mut w, r#"true"#).unwrap();
 
 				} else {
@@ -739,37 +649,6 @@ impl<'a> RustAlternator<'a> {
 			_ => false
 		}
 	}
-	fn resolve_generic_args(&self, gens: &JsonValue) -> JsonValue {
-		let mut result = JsonValue::Array(vec![]);
-		for g in gens.members() {
-			let name = g.index(0).as_str().expect("invalid Ref");
-			let generic_args = g.index(2);
-
-			let generic_args = self.resolve_generic_args(generic_args);
-
-			if let Some((index, ..)) = self.generic_params.iter()
-				.enumerate()
-				.find(|(_, p)| *p == name)
-			{
-				let mut reference = self.generic_args.as_ref().map(|args| args.index(index));
-				if let Some(x) = reference && x.is_null() {
-					reference = None;
-				}
-				match reference {
-					Some(rf) => {
-						result.push(rf.clone()).unwrap();
-						continue;
-					}
-					None => {}
-				}
-			}
-			let mut clone = g.clone();
-			// Insert our resolved generic args back
-			clone[2] = generic_args;
-			result.push(clone).unwrap();
-		}
-		result
-	}
 	fn write_ref(&mut self, mut w: &mut String, rf: &JsonValue, do_box: bool) {
 		// eprintln!("rf {rf}");
 		let name = rf.index(0).as_str().expect("invalid Ref");
@@ -778,7 +657,11 @@ impl<'a> RustAlternator<'a> {
 		let is_highest_layer = rf.index(3).as_bool().unwrap_or(true);
 		let is_circular = rf.index(4).as_bool().unwrap_or(false);
 
-		let mut saved_generic_args = Some(self.resolve_generic_args(generic_args));
+		let mut saved_generic_args = Some(self.inner.resolve_generic_args(
+			generic_args,
+			self.generic_args.as_ref(),
+			&self.generic_params
+		));
 		mem::swap(&mut saved_generic_args, &mut self.generic_args);
 
 		// eprintln!("parsing gen args");
@@ -799,7 +682,7 @@ impl<'a> RustAlternator<'a> {
 				}
 				None => {
 					// For now, replace unknown generics with strings
-					write!(&mut w, r#"Cow::from("{}")"#, self.get_string()).unwrap();
+					write!(&mut w, r#"Cow::from("{}")"#, self.inner.get_string()).unwrap();
 					self.generic_args = saved_generic_args;
 					return;
 				}

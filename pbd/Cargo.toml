@@ -26,5 +26,9 @@ harness = false
 name = "rust"
 harness = false
 
+[[test]]
+name = "js"
+harness = false
+
 [dev-dependencies]
 diff_json = "0.1.1"

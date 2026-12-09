@@ -57,6 +57,7 @@ Options:
       --no-resolve            Skip `@resolve`-ing aliases.
       --no-docs               Do not generate doc-comments. Doesn't affect json.
       --rust:tokio            Generate async rust code for tokio. Affects only `.rs` files from --out.
+      --js:import             Path or module name to import the common types from for `.js`. Default: "punybuf-common"
       --html:template <PATH>  Path to the template to be used to generate `.html` files.
   -h, --help                  Print help
   -V, --version               Print version

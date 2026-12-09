@@ -31,6 +31,8 @@ use converter::ConvertJSON;
 mod codegen;
 use codegen::{RustCodegen, HTMLCodegen};
 
+use crate::codegen::JavascriptCodegen;
+
 mod binary_compat;
 
 fn main() {
@@ -53,12 +55,14 @@ fn main() {
 		.arg(arg!(--"no-resolve" "Skip `@resolve`-ing aliases."))
 		.arg(arg!(--"no-docs" "Do not generate doc-comments. Doesn't affect json."))
 		.arg(arg!(--"rust:tokio"
-			"Generate async rust code for tokio. \
-			Affects only `.rs` files from --out."
+			"Generate async rust code for tokio. Affects only `.rs` files from --out."
+		))
+		.arg(arg!(--"js:import"
+			"Path or module name to import the common types from for `.js`. \
+			Default: \"punybuf-common\""
 		))
 		.arg(arg!(--"html:template" <PATH>
-			"Path to the template to be used \
-			to generate `.html` files."
+			"Path to the template to be used to generate `.html` files."
 		))
 		.get_matches()
 	;
@@ -123,6 +127,14 @@ fn main() {
 					.use_tokio(args.get_flag("rust:tokio"))
 					.generate_docs(docs)
 					.loud(true)
+					.codegen()
+
+			} else if out_file.ends_with(".js") {
+				file_type = "Javascript";
+				JavascriptCodegen::new(&def)
+					.import_path(args
+							.get_one::<String>("js:import")
+							.unwrap_or(&"punybuf-common".to_string()))
 					.codegen()
 
 			} else if out_file.ends_with(".json") {
