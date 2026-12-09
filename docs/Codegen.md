@@ -3,7 +3,7 @@
 `pbd` takes in a `.pbd` file and either generates code directly or outputs the JSON IR with the following schema to stdout.
 
 # JSON Schema
-This specification describes version 1.0 of the schema (`[1, 0]`)
+This specification describes version 1.1 of the schema (`[1, 1]`)
 ```ts
 type Schema = {
 	/** Different major versions are backwards incompatible,
@@ -89,7 +89,7 @@ type Schema = {
 	}[]
 }
 
-type Ref = [name: string, layer: number | null, generic_params: Ref[], is_highest_layer: boolean, recursive: boolean]
+type Ref = [name: string, layer: number | null, generic_params: Ref[], is_highest_layer: boolean, recursive: boolean, generic: boolean]
 
 type Attrs = Record<string, string | null>
 
@@ -97,6 +97,8 @@ type Attrs = Record<string, string | null>
 //   understanding whether to generate the layer postfix or not.  
 // * The `recursive` property is used in understanding whether the
 //   reference contains a type in which it's contained.
+// * The `generic` property is true when this refers to a generic
+//   parameter of the parent type definition.
 ```
 
 # Writing a codegen

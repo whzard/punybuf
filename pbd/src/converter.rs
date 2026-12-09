@@ -109,6 +109,7 @@ fn convert_ref(refr: &PBTypeRef) -> json::JsonValue {
 		refr.generics.iter().map(|r| convert_ref(r)).collect::<Vec<_>>(),
 		refr.is_highest_layer,
 		refr.is_circular,
+		!refr.is_global,
 	]
 }
 
@@ -226,7 +227,7 @@ impl ConvertJSON for PunybufDefinition {
 	/// as a String. This function returns the JSON format version `1.0`.
 	fn to_json(&self) -> String {
 		json::stringify(json::object! {
-			version: [1, 0],
+			version: [1, 1],
 			includes_common: self.includes_common,
 			types: self.types.iter().map(convert_type).collect::<Vec<_>>(),
 			commands: self.commands.iter().map(convert_command).collect::<Vec<_>>(),
@@ -235,7 +236,7 @@ impl ConvertJSON for PunybufDefinition {
 	/// Parses JSON and returns a PunybufDefinition.
 	/// The resulting definition does not include any source information since
 	/// it is lost in the JSON format. This function expects the IR of version
-	/// `1.0`.
+	/// `1.1` or `1.0`.
 	///
 	/// On invalid JSON returns `Err(String)` with a textual representation of the error.
 	fn from_json(input: &str) -> Result<Self, String> {
@@ -244,7 +245,7 @@ impl ConvertJSON for PunybufDefinition {
 		let versions: Vec<&JsonValue> = version_field.members().collect();
 		if let Some(major) = versions.get(0) && major.as_i32() != Some(1) {
 			return Err(format!(
-				"Version mismatch: expected 1.0, but got {}.{}",
+				"Version mismatch: expected 1.1, but got {}.{}",
 				major.as_i32().unwrap_or(0),
 				versions.get(1).map(|v| v.as_i32()).flatten().unwrap_or(0)
 			));
@@ -438,6 +439,9 @@ fn ref_from_json(obj_ref: &mut JsonValue) -> Result<PBTypeRef, String> {
 		.as_bool().unwrap_or(false);
 	let is_circular = iter.next().map(|x| x.as_bool())
 		.flatten().unwrap_or(false);
+	// In 1.0 this will be None, so we keep the default behavior.
+	let is_global = !iter.next().map(|x| x.as_bool())
+		.flatten().unwrap_or(true);
 	Ok(PBTypeRef {
 		reference: name,
 		reference_span: Span::impossible(),
@@ -446,7 +450,6 @@ fn ref_from_json(obj_ref: &mut JsonValue) -> Result<PBTypeRef, String> {
 		resolved_layer: layer,
 		is_highest_layer,
 		is_circular,
-		// TODO:1.0: currently not included in json
-		is_global: true,
+		is_global,
 	})
 }
