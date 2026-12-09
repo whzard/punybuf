@@ -125,6 +125,18 @@
             {
               "type": "STRING",
               "value": ")"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "attr_value_string"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
             }
           ]
         }

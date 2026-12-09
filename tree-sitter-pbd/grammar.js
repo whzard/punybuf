@@ -35,7 +35,10 @@ export default grammar({
     attr: $ => seq("@", $.attr_key_string, optional(seq("(", $.attr_value_inside, ")"))),
     attr_key_string: $ => /[^\( \n]+/,
     // attr_value: $ => seq("(", $.attr_value_inside, ")"),
-    attr_value_inside: $ => choice($.attr_value_string, seq($.attr_value_string, "(", $.attr_value_inside, ")")),
+    attr_value_inside: $ => choice(
+      $.attr_value_string,
+      seq($.attr_value_string, "(", $.attr_value_inside, ")", optional($.attr_value_string))
+    ),
     attr_value_string: $ => /[^\(\)]+/,
 
     doc: $ => choice("#[]", seq($.doc_begin, $.doc_inside, $.doc_end)),
