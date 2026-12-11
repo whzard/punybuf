@@ -109,13 +109,23 @@ fn main() {
 
 		if let Some(compat) = check_binary {
 			let json = read_to_string(compat).map_err(|e| e.to_string())?;
-			binary_compat::BinaryCompat::new(&json, &def)?.check().map_err(|mut e| {
-				e.before_error.push(diagnostic!(Warning,
-					Span::impossible(),
-					format!("\"{file}\" is not binary compatible with \"{compat}\":")
-				));
-				e.to_string()
-			})?;
+			let compat_errors = binary_compat::BinaryCompat::new(&json, &def)?
+				.check().into_iter()
+				.map(|mut e| {
+					e.before_error.insert(0, diagnostic!(Warning,
+						Span::impossible(),
+						format!("\"{file}\" is not binary compatible with \"{compat}\":")
+					));
+					e.to_string()
+				});
+			let mut empty = true;
+			for e in compat_errors {
+				empty = false;
+				eprintln!("{RED}{BOLD}error:{NORMAL} {e}");
+			}
+			if !empty {
+				exit(1)
+			}
 		}
 
 		for out_file in out {

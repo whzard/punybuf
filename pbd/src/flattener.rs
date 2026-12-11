@@ -50,7 +50,6 @@ impl PartialEq for PBTypeRef {
 		self.reference == other.reference &&
 		self.generics == other.generics &&
 		self.resolved_layer == other.resolved_layer &&
-		self.is_highest_layer == other.is_highest_layer &&
 		self.is_circular == other.is_circular &&
 		self.is_global == other.is_global
 	}
@@ -65,7 +64,6 @@ impl Hash for PBTypeRef {
 		self.reference.hash(state);
 		self.generics.hash(state);
 		self.resolved_layer.hash(state);
-		self.is_highest_layer.hash(state);
 		self.is_circular.hash(state);
 		self.is_global.hash(state);
 	}
