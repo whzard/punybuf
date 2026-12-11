@@ -1,0 +1,22 @@
+@builtin
+Builtin = Builtin
+
+@builtin
+@void
+Void = ()
+
+Dependency = [
+	Yes, No
+]
+
+SomeStruct = {
+	field: Builtin
+	dep: Dependency
+	im_in_the_future: MartyMcFly
+}
+
+layer 1:
+
+MartyMcFly = {
+	thing: String
+}

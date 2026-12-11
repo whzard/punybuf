@@ -205,7 +205,7 @@ impl<'d> PunybufValidator<'d> {
 			if let Some(current) = candidate && ty.get_layer() > current.get_layer() {
 				candidate = Some(ty)
 			}
-			if let None = candidate {
+			if let None = candidate && *ty.get_layer() <= limit_layer {
 				candidate = Some(ty)
 			}
 		}
@@ -367,7 +367,7 @@ impl<'d> PunybufValidator<'d> {
 						}
 					},
 				}
-				
+
 				let (decl_generic_params, decl_generic_span) = decl.get_generics();
 				if decl_generic_params.len() > refr.generics.len() {
 					let not_provided = decl_generic_params.split_at(refr.generics.len()).1;
