@@ -1,6 +1,11 @@
-use std::fmt::{Display, Pointer};
+use std::fmt::Display;
 
-use crate::{ConvertJSON, errors::{PunybufError, diagnostic, pb_err}, flattener::{PBField, PBTypeDef, PBTypeRef, PunybufDefinition}, lexer::Span};
+use crate::{
+	ConvertJSON,
+	errors::{PunybufError, diagnostic, pb_err},
+	flattener::{PBTypeDef, PBTypeRef, PunybufDefinition},
+	lexer::Span
+};
 
 pub(crate) struct BinaryCompat<'a> {
 	prev: PunybufDefinition,
@@ -47,7 +52,7 @@ fn display_layout<'a>(l: &Layout<'a>) -> String {
 	result
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum LayoutUnit<'a> {
 	Simple(&'a PBTypeRef),
 	Flag {
@@ -61,6 +66,45 @@ enum LayoutUnit<'a> {
 	/// A UInt responsible for extension guarding
 	ExtensionGuard,
 	EnumMarker(MaybeEnumMarker),
+}
+
+fn compare_refs(lhs: &PBTypeRef, rhs: &PBTypeRef) -> bool {
+	// We don't use normal equality because we risk
+	// comparing irrelevant units like `is_circular`,
+	// which should only change when the bincompat is
+	// broken anyways, but it produces weird errors like
+	// "extected MyStruct, got MyStruct"
+	lhs.is_global == rhs.is_global &&
+	lhs.resolved_layer == rhs.resolved_layer &&
+	lhs.generics.len() == rhs.generics.len() &&
+	lhs.reference == rhs.reference &&
+	lhs.generics.iter().enumerate().all(|(i, g)| compare_refs(g, &rhs.generics[i]))
+}
+
+impl<'a> PartialEq for LayoutUnit<'a> {
+	fn eq(&self, other: &Self) -> bool {
+		match (self, other) {
+			(Self::Simple(lhs), Self::Simple(rhs)) => {
+				compare_refs(lhs, rhs)
+			},
+			(
+				Self::Flag {
+					item: litem, flag_index: lindex,
+					flag_field_index: lfindex, ..
+				},
+				Self::Flag {
+					item: ritem, flag_index: rindex,
+					flag_field_index: rfindex, ..
+				}
+			) => {
+				compare_refs(litem, ritem) &&
+				lindex == rindex &&
+				lfindex == rfindex
+			},
+			(Self::EnumMarker(l0), Self::EnumMarker(r0)) => l0 == r0,
+			_ => core::mem::discriminant(self) == core::mem::discriminant(other),
+		}
+	}
 }
 
 #[derive(Debug)]
@@ -197,7 +241,7 @@ fn compile_struct<'a>(definition: &'a PBTypeDef) -> Layout<'a> {
 }
 
 fn compile_enum<'a>(definition: &'a PBTypeDef) -> EnumLayout<'a> {
-	let PBTypeDef::Enum { attrs, variants, .. } = definition else {
+	let PBTypeDef::Enum { variants, .. } = definition else {
 		panic!("not an enum");
 	};
 	let mut result = vec![];
@@ -244,18 +288,21 @@ fn check_layouts<'p, 'n>(prev: &Layout<'p>, next: &Layout<'n>, strict: bool)
 		let Some(next_item) = next.get(i) else {
 			return Err(pb_err!(
 				span,
-				format!("expected a {prev_item}, got nothing at position {i}{}",
+				format!("expected {prev_item}, got nothing at position {i}{}",
 					if span == Span::impossible() { "" } else {
 						" (after this type)"
 					})
 			));
 		};
+		let span = next_item.get_ref()
+			.map(|r| r.reference_span.extend(&r.generic_span))
+			.unwrap_or(Span::impossible());
 		if prev_item != next_item {
 			return Err(pb_err!(
 				span,
-				format!("expected a {prev_item}, got {next_item} at position {i}{}",
+				format!("expected {prev_item}, got {next_item} at position {i}{}",
 					if span == Span::impossible() { "" } else {
-						" (after this type)"
+						" (here)"
 					})
 			));
 		}
